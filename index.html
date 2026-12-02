@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>RACEBOX GPS TIMER Web</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --bg:#070708; --bg2:#0e0e10; --panel:#131316; --panel2:#1a1a1e; --line:#26262b;
+  --red:#e10600; --red2:#ff2a1f; --red-dim:#3a0a08;
+  --text:#f5f5f4; --muted:#a1a1aa; --muted2:#71717a;
+  --green:#22c55e; --amber:#f59e0b; --cyan:#22d3ee;
+  --radius:16px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Rajdhani",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0;background:
+  repeating-linear-gradient(45deg,rgba(255,255,255,.015) 0 2px,transparent 2px 6px),
+  radial-gradient(900px 500px at 50% -10%,rgba(225,6,0,.18),transparent 60%);pointer-events:none;z-index:0}
+a{color:#fca5a5}
+button{font-family:inherit;cursor:pointer}
+.wrap{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:14px 14px 40px}
+
+/* top status */
+.topbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{width:42px;height:42px;background:var(--red);display:grid;place-items:center;font-family:Orbitron;font-weight:900;font-size:20px;clip-path:polygon(0 0,100% 0,100% 72%,72% 100%,0 100%)}
+.brand h1{margin:0;font-family:Orbitron;font-size:20px;letter-spacing:.06em;line-height:1}
+.brand h1 span{color:var(--red2)}
+.brand p{margin:2px 0 0;color:var(--muted);font-weight:600;letter-spacing:.14em;font-size:11px;text-transform:uppercase}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);padding:8px 11px;border-radius:999px;font-weight:700;font-size:13px;min-height:36px}
+.dot{width:9px;height:9px;border-radius:50%;background:#52525b;flex:none}
+.dot.on{background:var(--green);box-shadow:0 0 0 4px rgba(34,197,94,.15)}
+.dot.warn{background:var(--amber)} .dot.bad{background:var(--red2)}
+
+/* hero speedo */
+.hero{background:linear-gradient(180deg,#17171a,#0c0c0e);border:1px solid var(--line);border-top:3px solid var(--red);border-radius:20px;padding:16px 16px 14px;overflow:hidden}
+.hero-grid{display:grid;grid-template-columns:1fr 300px;gap:18px;align-items:center}
+@media(max-width:760px){.hero-grid{grid-template-columns:1fr}}
+.gauge-wrap{position:relative;text-align:center}
+.gauge{width:min(340px,86vw);height:auto;display:block;margin:0 auto}
+.speed-num{font-family:Orbitron;font-weight:900;font-size:clamp(64px,16vw,96px);line-height:.95;letter-spacing:-.02em;margin-top:-118px}
+.speed-unit{font-weight:700;letter-spacing:.28em;color:var(--muted);font-size:13px;text-transform:uppercase}
+.status-big{margin:14px auto 0;max-width:420px;background:#0a0a0b;border:1px solid var(--line);border-left:4px solid var(--amber);padding:10px 12px;border-radius:10px;font-weight:700;font-size:16px}
+.status-big.ready{border-left-color:var(--green)} .status-big.go{border-left-color:var(--red);background:var(--red-dim)}
+.status-big small{display:block;color:var(--muted);font-weight:600;font-size:13px;margin-top:2px}
+.side-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 12px;min-height:74px}
+.stat label{display:block;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.stat b{display:block;font-family:"JetBrains Mono",monospace;font-size:22px;margin-top:3px;line-height:1.1}
+.stat b small{font-size:12px;color:var(--muted);font-family:Rajdhani}
+.stat.red b{color:#ff6b61}
+
+/* modes */
+.section{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.section h2{margin:0 0 4px;font-family:Orbitron;font-size:15px;letter-spacing:.08em}
+.section h2 span{color:var(--red2)}
+.section p.lead{margin:0 0 12px;color:var(--muted);font-weight:600;font-size:14px;line-height:1.45}
+.modes{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+@media(max-width:700px){.modes{grid-template-columns:repeat(2,1fr)} .modes button:last-child{grid-column:span 2}}
+.mode-btn{min-height:58px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:9px 8px;text-align:left}
+.mode-btn b{display:block;font-family:Orbitron;font-size:14px;letter-spacing:.04em}
+.mode-btn span{color:var(--muted);font-size:12px;font-weight:600}
+.mode-btn.active{border-color:var(--red);background:linear-gradient(180deg,#2a0b09,#171113);box-shadow:inset 0 0 0 1px var(--red)}
+.mode-btn.active b{color:#fff}
+.actions{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:8px;margin-top:10px}
+@media(max-width:560px){.actions{grid-template-columns:1fr 1fr} .actions .arm{grid-column:span 2}}
+.btn{min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-weight:800;letter-spacing:.06em;font-size:15px;padding:10px 12px}
+.btn:active{transform:translateY(1px)}
+.btn.arm{background:var(--red);border-color:#ff3b30;color:#fff;font-family:Orbitron;font-size:16px}
+.btn.arm.armed{background:#7f1d1d}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent}
+.btn.small{min-height:40px;font-size:13px;padding:8px 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row.between{justify-content:space-between}
+
+/* results strip */
+.splits{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media(max-width:700px){.splits{grid-template-columns:1fr 1fr}}
+.split{background:#0b0b0d;border:1px dashed #2e2e33;border-radius:12px;padding:11px}
+.split.done{border-style:solid;border-color:rgba(34,197,94,.5)}
+.split label{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.split b{display:block;font-family:"JetBrains Mono";font-size:20px;margin-top:2px}
+.split span{font-size:12px;color:var(--muted);font-weight:600}
+
+/* chart + map */
+canvas#chart{width:100%;height:220px;display:block;background:#0a0a0c;border:1px solid var(--line);border-radius:12px}
+#map{height:340px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#111;z-index:1}
+@media(max-width:600px){#map{height:290px}}
+.legend{display:flex;flex-wrap:wrap;gap:12px;color:var(--muted);font-weight:600;font-size:13px;margin-top:8px}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:5px}
+
+/* history */
+.best-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+@media(max-width:700px){.best-grid{grid-template-columns:1fr 1fr}}
+.best{background:#0b0b0d;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.best label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.best b{display:block;font-family:Orbitron;font-size:19px;margin-top:2px}
+.hist-item{border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:12px;margin-bottom:8px}
+.hist-item header{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.hist-item h3{margin:0;font-size:16px}
+.hist-item time{color:var(--muted);font-weight:600;font-size:13px}
+.hist-meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;color:#d4d4d8;font-weight:600;font-size:14px}
+.hist-meta span b{font-family:"JetBrains Mono"}
+.empty{border:1px dashed #333;border-radius:12px;padding:18px;text-align:center;color:var(--muted);font-weight:600}
+.notice{background:#171208;border:1px solid #4a3410;color:#fde68a;border-radius:12px;padding:11px 12px;font-weight:600;font-size:14px;line-height:1.5}
+.notice.red{background:#1c0a09;border-color:#5b1611;color:#fecaca}
+details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 14px;margin-top:14px}
+summary{min-height:40px;display:flex;align-items:center;font-weight:800;cursor:pointer}
+details p,details li{color:#d4d4d8;font-weight:500;line-height:1.55;font-size:15px}
+footer{color:var(--muted2);text-align:center;font-weight:600;font-size:13px;margin-top:18px;line-height:1.6}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:999;background:#fff;color:#111;font-weight:800;padding:11px 16px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.5);display:none;max-width:92vw;text-align:center}
+.toast.show{display:block}
+.leaflet-container{font-family:Rajdhani}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">R</div>
+      <div><h1>RACE<span>BOX</span></h1><p>GPS Timer • Performance Test</p></div>
+    </div>
+    <div class="pills">
+      <span class="pill"><i class="dot" id="gpsDot"></i><span id="gpsText">GPS belum aktif</span></span>
+      <span class="pill">Akurasi <b id="accText" style="font-family:'JetBrains Mono'">—</b></span>
+      <span class="pill">Status Fix <b id="fixText">—</b></span>
+    </div>
+  </div>
+
+  <div class="notice" id="permNotice">📍 <b>Izinkan lokasi presisi.</b> Di iPhone: saat Safari meminta izin pilih <b>Allow / Izinkan</b>, dan pastikan <b>Settings → Privacy → Location Services → Safari → Precise Location = ON</b>. Selama run, jangan matikan layar — GPS browser berhenti saat layar mati. Tekan <b>Aktifkan GPS</b> di bawah untuk mulai.</div>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-grid">
+      <div class="gauge-wrap">
+        <svg class="gauge" viewBox="0 0 320 190" aria-hidden="true">
+          <path d="M30 165 A140 140 0 0 1 290 165" fill="none" stroke="#26262b" stroke-width="16" stroke-linecap="round"/>
+          <path id="gaugeArc" d="M30 165 A140 140 0 0 1 290 165" fill="none" stroke="#e10600" stroke-width="16" stroke-linecap="round" stroke-dasharray="440" stroke-dashoffset="440"/>
+          <g font-family="Rajdhani" font-weight="700" fill="#71717a" font-size="12">
+            <text x="28" y="185">0</text><text x="86" y="52">60</text><text x="152" y="28">120</text><text x="222" y="52">180</text><text x="278" y="185">240</text>
+          </g>
+        </svg>
+        <div class="speed-num" id="speedNum">0</div>
+        <div class="speed-unit">km / h</div>
+        <div class="status-big" id="statusBox">BELUM SIAP<small id="statusSub">Aktifkan GPS, berhenti total, lalu tekan SIAP / ARM.</small></div>
+      </div>
+      <div>
+        <div class="side-stats">
+          <div class="stat red"><label>Waktu Run</label><b id="stTime">0.00 <small>detik</small></b></div>
+          <div class="stat"><label>Jarak</label><b id="stDist">0 <small>m</small></b></div>
+          <div class="stat"><label>Top Speed</label><b id="stTop">0 <small>km/h</small></b></div>
+          <div class="stat"><label>Akselerasi Maks</label><b id="stAccel">0.00 <small>g</small></b></div>
+          <div class="stat"><label>Kecepatan Rata-rata</label><b id="stAvg">0 <small>km/h</small></b></div>
+          <div class="stat"><label>Titik Jalur</label><b id="stPts">0 <small>pts</small></b></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn arm" id="gpsBtn" style="flex:1">📡 AKTIFKAN GPS</button>
+          <button class="btn" id="demoBtn" style="flex:1">▶ MODE DEMO</button>
+        </div>
+        <p style="margin:8px 2px 0;color:var(--muted);font-weight:600;font-size:13px;line-height:1.45">Mode Demo menjalankan simulasi run lengkap (0–100 &amp; drag) tanpa motor bergerak — buat cek semua timer, grafik, dan peta berfungsi. Hasil demo ditandai “DEMO” di riwayat.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODE -->
+  <section class="section">
+    <h2>PILIH <span>MODE</span></h2>
+    <p class="lead">Timer mulai <b>otomatis</b> saat motor mulai bergerak dari berhenti total — tidak perlu menekan tombol saat gas.</p>
+    <div class="modes" role="group" aria-label="Mode pengukuran">
+      <button class="mode-btn active" data-mode="speedo"><b>SPEEDO</b><span>Bebas • top speed &amp; jarak</span></button>
+      <button class="mode-btn" data-mode="0-60"><b>0–60</b><span>km/h • sprint pendek</span></button>
+      <button class="mode-btn" data-mode="0-100"><b>0–100</b><span>km/h • + split 0–60</span></button>
+      <button class="mode-btn" data-mode="201"><b>DRAG 201M</b><span>1/8 mile • + trap speed</span></button>
+      <button class="mode-btn" data-mode="402"><b>DRAG 402M</b><span>1/4 mile • + split 201M</span></button>
+    </div>
+    <div class="actions">
+      <button class="btn arm" id="armBtn">🏁 SIAP / ARM</button>
+      <button class="btn" id="stopBtn" disabled>■ STOP</button>
+      <button class="btn ghost" id="resetBtn">↺ RESET</button>
+    </div>
+    <div class="splits" style="margin-top:10px">
+      <div class="split" id="split60"><label>0–60 km/h</label><b>—</b><span>menunggu…</span></div>
+      <div class="split" id="split100"><label>0–100 km/h</label><b>—</b><span>menunggu…</span></div>
+      <div class="split" id="split201"><label>201 meter</label><b>—</b><span>menunggu…</span></div>
+      <div class="split" id="split402"><label>402 meter</label><b>—</b><span>menunggu…</span></div>
+    </div>
+  </section>
+
+  <!-- CHART -->
+  <section class="section">
+    <div class="row between"><h2>GRAFIK <span>AKSELERASI</span></h2><span style="color:var(--muted);font-weight:700;font-size:13px" id="chartInfo">Kecepatan vs waktu — live saat run</span></div>
+    <p class="lead">Kurva merah = kecepatan (km/h). Garis abu = akselerasi sesaat. Grafik terisi nyata dari data GPS tiap detik &amp; interpolasi antar-titik.</p>
+    <canvas id="chart" width="1000" height="440"></canvas>
+  </section>
+
+  <!-- MAP -->
+  <section class="section">
+    <div class="row between"><h2>PETA <span>JALUR</span></h2><div class="row">
+      <button class="btn small" id="markStartBtn">📍 Tandai START</button>
+      <button class="btn small" id="markFinishBtn">🏁 Tandai FINISH</button>
+      <button class="btn small" id="gmapsBtn">↗ Buka di Google Maps</button>
+    </div></div>
+    <p class="lead">Jalur terekam otomatis selama run. Pin hijau = START, pin kotak-kotak = FINISH. Kamu juga bisa menandai START/FINISH manual dari posisi GPS saat ini.</p>
+    <div id="map"></div>
+    <div class="legend"><span><i style="background:#22c55e"></i>Start</span><span><i style="background:#e10600"></i>Jalur run</span><span><i style="background:#111;border:2px solid #fff"></i>Finish</span><span id="coordText">Koordinat: —</span></div>
+  </section>
+
+  <!-- HISTORY -->
+  <section class="section">
+    <div class="row between"><h2>RIWAYAT <span>&amp; REKOR</span></h2><div class="row">
+      <button class="btn small" id="exportBtn">⬇ Export Hasil (JSON)</button>
+      <button class="btn small ghost" id="clearHistBtn">Hapus Riwayat Sesi</button>
+    </div></div>
+    <p class="lead">Rekor terbaik sesi ini dihitung otomatis dari semua run yang selesai. Riwayat tampil di bawah — ketuk Export untuk menyimpan file hasil ke HP.</p>
+    <div class="best-grid">
+      <div class="best"><label>🏆 0–60 Terbaik</label><b id="best60">—</b></div>
+      <div class="best"><label>🏆 0–100 Terbaik</label><b id="best100">—</b></div>
+      <div class="best"><label>🏆 201M Terbaik</label><b id="best201">—</b></div>
+      <div class="best"><label>🏆 402M Terbaik</label><b id="best402">—</b></div>
+    </div>
+    <div id="histList"><div class="empty">Belum ada run di sesi ini.<br>Selesaikan satu run (atau jalankan Mode Demo) — hasilnya langsung muncul di sini sebagai rekor pembuka.</div></div>
+  </section>
+
+  <details>
+    <summary>ℹ️ Cara pakai &amp; tips akurasi GPS</summary>
+    <ol>
+      <li>Tekan <b>Aktifkan GPS</b> dan izinkan lokasi. Tunggu akurasi membaik — idealnya <b>≤ 5 meter</b> (titik hijau), masih layak sampai 10 meter.</li>
+      <li>Pilih mode, berhenti total sampai status berubah <b>SIAP — GAS!</b>, lalu gas. Timer start sendiri saat motor mulai jalan.</li>
+      <li>Mode 0–60 / 0–100 selesai otomatis saat kecepatan tembus target. Mode drag selesai saat jarak tembus 201M / 402M — lengkap dengan kecepatan di garis finis (trap speed).</li>
+      <li>Run batal otomatis jika kamu berhenti di tengah mode sprint/drag, sinyal GPS hilang &gt; 5 detik, atau lewat 120 detik.</li>
+      <li>Presisi mengikuti GPS HP (umumnya update ±1×/detik). Angka dihitung dengan <b>interpolasi antar-titik</b> agar momen tembus target lebih presisi daripada menunggu titik berikutnya.</li>
+      <li>Tes di luar ruangan, langit terbuka. Di dalam gedung / terowongan akurasi turun drastis.</li>
+      <li>Untuk pemakaian rutin di HP yang sama, tambahkan halaman ini ke Home Screen dari menu Share di Safari agar terbuka seperti aplikasi.</li>
+    </ol>
+  </details>
+
+  <footer>RACEBOX GPS TIMER — Web Edition • Semua perhitungan (waktu, jarak, kecepatan) dilakukan langsung di browser dari GPS perangkatmu.<br>Utamakan keselamatan: jangan melihat layar saat berkendara. Pasang HP di holder sebelum jalan.</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var state={
+  mode:"speedo", phase:"idle", // idle | arming | ready | running | done | cancelled
+  watchId:null, gpsOn:false, lastPos:null, accuracy:null,
+  track:[], // {lat,lng,t, speedKmh, dist}
+  startTime:null, startPerf:null, distance:0, topSpeed:0, maxAccel:0,
+  splits:{t60:null,t100:null,t201:null,t402:null, trap201:null, trap402:null},
+  stillSince:null, lastMoveCheck:0, lastGpsAt:0, demo:false, demoTimer:null,
+  manualStart:null, manualFinish:null, wakeLock:null, beepCtx:null
+};
+var history=[];
+var els={speed:$("speedNum"),arc:$("gaugeArc"),status:$("statusBox"),sub:$("statusSub")};
+
+function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(function(){t.classList.remove("show")},2600)}
+function beep(freq,dur){try{ if(!state.beepCtx) state.beepCtx=new (window.AudioContext||window.webkitAudioContext)(); var c=state.beepCtx,o=c.createOscillator(),g=c.createGain(); o.frequency.value=freq||880; g.gain.value=.12; o.connect(g);g.connect(c.destination); o.start(); g.gain.exponentialRampToValueAtTime(.001,c.currentTime+(dur||.18)); o.stop(c.currentTime+(dur||.18)); }catch(e){} }
+function fmt(n,d){return (n==null||isNaN(n))?"—":Number(n).toFixed(d==null?2:d)}
+function haversine(a,b){var R=6371000,rad=Math.PI/180;var dLat=(b.lat-a.lat)*rad,dLng=(b.lng-a.lng)*rad;var s=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLng/2)*Math.sin(dLng/2);return 2*R*Math.asin(Math.sqrt(s))}
+
+/* ---------- MAP ---------- */
+var map=null,line=null,startMarker=null,finishMarker=null,meMarker=null;
+function initMap(){
+  if(typeof L==="undefined"){ $("map").innerHTML='<div style="padding:18px;color:#a1a1aa;font-weight:600">Peta tidak termuat (butuh internet untuk tile peta). Jalur tetap terekam — gunakan tombol “Buka di Google Maps”.</div>'; return; }
+  map=L.map("map",{zoomControl:true}).setView([-6.2088,106.8456],16);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+  line=L.polyline([],{color:"#e10600",weight:5,opacity:.95}).addTo(map);
+}
+function flagIcon(emoji,color){ return L.divIcon({className:"",html:'<div style="background:'+color+';border:2px solid #fff;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.6)">'+emoji+'</div>',iconSize:[30,30],iconAnchor:[15,15]}); }
+function setStartMarker(latlng){ if(!map)return; if(startMarker)startMarker.setLatLng(latlng); else startMarker=L.marker(latlng,{icon:flagIcon("🟢","#14532d")}).addTo(map).bindPopup("START"); }
+function setFinishMarker(latlng){ if(!map)return; if(finishMarker)finishMarker.setLatLng(latlng); else finishMarker=L.marker(latlng,{icon:flagIcon("🏁","#111")}).addTo(map).bindPopup("FINISH"); }
+function drawTrack(){
+  if(!map||!line)return;
+  var pts=state.track.map(function(p){return [p.lat,p.lng]});
+  line.setLatLngs(pts);
+  if(pts.length){ var last=pts[pts.length-1];
+    if(meMarker)meMarker.setLatLng(last); else meMarker=L.circleMarker(last,{radius:7,color:"#fff",weight:2,fillColor:"#22d3ee",fillOpacity:1}).addTo(map);
+    if(state.phase==="running"||state.phase==="ready") map.panTo(last);
+  }
+}
+$("markStartBtn").onclick=function(){ var p=state.lastPos; if(!p){toast("GPS belum ada posisi — aktifkan GPS dulu");return} state.manualStart={lat:p.lat,lng:p.lng}; setStartMarker([p.lat,p.lng]); if(map)map.setView([p.lat,p.lng],17); toast("START ditandai di posisi sekarang"); };
+$("markFinishBtn").onclick=function(){ var p=state.lastPos; if(!p){toast("GPS belum ada posisi — aktifkan GPS dulu");return} state.manualFinish={lat:p.lat,lng:p.lng}; setFinishMarker([p.lat,p.lng]); toast("FINISH ditandai di posisi sekarang"); };
+$("gmapsBtn").onclick=function(){
+  var pts=state.track;
+  if(pts.length>=2){ var a=pts[0],b=pts[pts.length-1]; window.open("https://www.google.com/maps/dir/"+a.lat+","+a.lng+"/"+b.lat+","+b.lng,"_blank"); }
+  else if(state.lastPos){ window.open("https://www.google.com/maps/search/?api=1&query="+state.lastPos.lat+","+state.lastPos.lng,"_blank"); }
+  else toast("Belum ada jalur / posisi GPS");
+};
+
+/* ---------- UI helpers ---------- */
+function setStatus(big,sub,cls){ els.status.firstChild.textContent=big; els.sub.textContent=sub; els.status.className="status-big "+(cls||""); }
+function setSplit(id,val,extra,done){ var el=$(id); el.className="split"+(done?" done":""); el.querySelector("b").textContent=val; el.querySelector("span").textContent=extra; }
+function updateGauge(kmh){ var pct=Math.max(0,Math.min(1,kmh/240)); els.arc.style.strokeDashoffset=String(440-(440*pct)); els.speed.textContent=String(Math.round(kmh)); }
+function updateStats(elapsed){
+  $("stTime").innerHTML=fmt(elapsed,2)+' <small>detik</small>';
+  $("stDist").innerHTML=Math.round(state.distance)+' <small>m</small>';
+  $("stTop").innerHTML=fmt(state.topSpeed,0)+' <small>km/h</small>';
+  $("stAccel").innerHTML=fmt(state.maxAccel,2)+' <small>g</small>';
+  var avg=(elapsed>0)?(state.distance/elapsed*3.6):0;
+  $("stAvg").innerHTML=fmt(avg,0)+' <small>km/h</small>';
+  $("stPts").innerHTML=state.track.length+' <small>pts</small>';
+}
+function resetRun(keepPhase){
+  state.track=[]; state.distance=0; state.topSpeed=0; state.maxAccel=0; state.startTime=null;
+  state.splits={t60:null,t100:null,t201:null,t402:null,trap201:null,trap402:null};
+  if(line)line.setLatLngs([]); if(startMarker&&map){map.removeLayer(startMarker);startMarker=null} if(finishMarker&&map){map.removeLayer(finishMarker);finishMarker=null}
+  setSplit("split60","—","menunggu…",false); setSplit("split100","—","menunggu…",false); setSplit("split201","—","menunggu…",false); setSplit("split402","—","menunggu…",false);
+  updateStats(0); updateGauge(0); drawChart();
+  if(!keepPhase){ state.phase="idle"; }
+  syncButtons();
+}
+function syncButtons(){
+  $("armBtn").disabled=(state.phase==="arming"||state.phase==="ready"||state.phase==="running");
+  $("armBtn").textContent = state.phase==="ready" ? "⏳ MENUNGGU GAS…" : (state.phase==="running" ? "🔴 MEREKAM…" : "🏁 SIAP / ARM");
+  $("armBtn").classList.toggle("armed", state.phase==="ready"||state.phase==="running");
+  $("stopBtn").disabled=!(state.phase==="running"||state.phase==="ready"||state.phase==="arming");
+}
+
+/* ---------- CHART ---------- */
+function drawChart(){
+  var cv=$("chart"),ctx=cv.getContext("2d"); var W=cv.width,H=cv.height; ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle="#26262b"; ctx.lineWidth=1;
+  for(var gy=0;gy<=4;gy++){var y=30+gy*((H-70)/4);ctx.beginPath();ctx.moveTo(56,y);ctx.lineTo(W-14,y);ctx.stroke();}
+  ctx.fillStyle="#71717a"; ctx.font="600 22px Rajdhani";
+  [120,90,60,30,0].forEach(function(v,i){ctx.fillText(v+"",8,38+i*((H-70)/4))});
+  var tr=state.track; if(tr.length<2){ ctx.fillStyle="#52525b"; ctx.font="700 26px Rajdhani"; ctx.fillText("Belum ada data — grafik muncul saat run berjalan",70,H/2); return; }
+  var t0=tr[0].t, t1=tr[tr.length-1].t, span=Math.max(1,(t1-t0)/1000);
+  function X(t){return 56+((t-t0)/1000/span)*(W-80)} function Y(v){return 30+(1-Math.min(140,v)/140)*(H-70)}
+  // accel line
+  ctx.strokeStyle="#52525b"; ctx.lineWidth=2; ctx.beginPath();
+  tr.forEach(function(p,i){ if(i===0)return; var prev=tr[i-1]; var acc=((p.speedKmh-prev.speedKmh)/3.6)/Math.max(.1,(p.t-prev.t)/1000); var yv=30+(1-Math.max(0,Math.min(3,acc))/3)*(H-70); if(i===1)ctx.moveTo(X(p.t),yv); else ctx.lineTo(X(p.t),yv); }); ctx.stroke();
+  // speed area
+  ctx.beginPath(); tr.forEach(function(p,i){ if(i===0)ctx.moveTo(X(p.t),Y(p.speedKmh)); else ctx.lineTo(X(p.t),Y(p.speedKmh)); });
+  ctx.strokeStyle="#ff2a1f"; ctx.lineWidth=3.5; ctx.stroke();
+  ctx.lineTo(X(tr[tr.length-1].t),H-40); ctx.lineTo(X(tr[0].t),H-40); ctx.closePath(); ctx.fillStyle="rgba(225,6,0,.16)"; ctx.fill();
+  ctx.fillStyle="#a1a1aa"; ctx.fillText("0s",56,H-10); ctx.fillText(fmt(span,0)+"s",W-70,H-10);
+  $("chartInfo").textContent="Durasi "+fmt(span,1)+" dtk • Top "+fmt(state.topSpeed,0)+" km/h • Maks akselerasi "+fmt(state.maxAccel,2)+" g";
+}
+
+/* ---------- RUN ENGINE ---------- */
+function interpolate(prev,cur,target,isDist){
+  var pv=isDist?prev.dist:prev.speedKmh, cv2=isDist?cur.dist:cur.speedKmh;
+  if(cv2===pv) return cur.t;
+  var f=(target-pv)/(cv2-pv); f=Math.max(0,Math.min(1,f));
+  return prev.t + f*(cur.t-prev.t);
+}
+function onSample(sample){ // {lat,lng,t,speedKmh,accuracy}
+  state.lastPos={lat:sample.lat,lng:sample.lng}; state.accuracy=sample.accuracy; state.lastGpsAt=Date.now();
+  $("accText").textContent=(sample.accuracy!=null?fmt(sample.accuracy,0)+" m":"—");
+  $("coordText").textContent="Koordinat: "+sample.lat.toFixed(6)+", "+sample.lng.toFixed(6);
+  var dot=$("gpsDot");
+  if(sample.accuracy!=null && sample.accuracy<=5){dot.className="dot on"} else if(sample.accuracy!=null && sample.accuracy<=15){dot.className="dot warn"} else {dot.className="dot bad"}
+  $("gpsText").textContent= state.demo ? "MODE DEMO aktif" : "GPS aktif • live";
+  $("fixText").textContent= sample.accuracy!=null ? (sample.accuracy<=10?"Kuat":"Lemah") : "—";
+
+  var prev=state.track.length?state.track[state.track.length-1]:null;
+
+  if(state.phase==="arming"||state.phase==="ready"){
+    if(sample.speedKmh<2){ if(!state.stillSince)state.stillSince=sample.t;
+      if(sample.t-state.stillSince>=800 && state.phase!=="ready"){ state.phase="ready"; setStatus("SIAP — GAS!","Timer start otomatis saat motor mulai bergerak.", "ready"); beep(660,.12); syncButtons(); }
+    } else state.stillSince=null;
+    if(state.phase==="ready" && sample.speedKmh>=4){
+      // START!
+      state.phase="running";
+      var startPt={lat:sample.lat,lng:sample.lng,t:prev?prev.t:sample.t,speedKmh:prev?prev.speedKmh:0,dist:0};
+      state.track=[startPt]; state.distance=0; state.startTime=startPt.t;
+      setStartMarker([sample.lat,sample.lng]); if(map)map.setView([sample.lat,sample.lng],17);
+      setStatus("🔴 MEREKAM — GAS!","Run berjalan… waktu & jarak dihitung otomatis.","go"); beep(990,.15); syncButtons();
+      if(navigator.vibrate)navigator.vibrate(60);
+    }
+  }
+
+  if(state.phase==="running"){
+    var d=prev?haversine(prev,sample):0;
+    if(prev && sample.t<=prev.t) return;
+    var nd=(prev?prev.dist:0)+d;
+    var pt={lat:sample.lat,lng:sample.lng,t:sample.t,speedKmh:sample.speedKmh,dist:nd};
+    if(prev){
+      var dt=(sample.t-prev.t)/1000;
+      if(dt>0){ var acc=((sample.speedKmh-prev.speedKmh)/3.6)/dt; if(acc>0) state.maxAccel=Math.max(state.maxAccel,acc/9.81); }
+      // crossings with interpolation
+      var S=state.splits, startT=state.startTime;
+      if(S.t60==null && prev.speedKmh<60 && sample.speedKmh>=60){ var tt=interpolate(prev,pt,60,false); S.t60=(tt-startT)/1000; setSplit("split60",fmt(S.t60,2)+" dtk","tercapai ✓",true); beep(880,.1); }
+      if(S.t100==null && prev.speedKmh<100 && sample.speedKmh>=100){ var tt2=interpolate(prev,pt,100,false); S.t100=(tt2-startT)/1000; setSplit("split100",fmt(S.t100,2)+" dtk","tercapai ✓",true); beep(880,.1); }
+      if(S.t201==null && prev.dist<201 && nd>=201){ var tt3=interpolate(prev,pt,201,true); S.t201=(tt3-startT)/1000; S.trap201=prev.speedKmh+(sample.speedKmh-prev.speedKmh)*((tt3-prev.t)/Math.max(1,(sample.t-prev.t))); setSplit("split201",fmt(S.t201,2)+" dtk","trap "+fmt(S.trap201,1)+" km/h",true); beep(880,.1); }
+      if(S.t402==null && prev.dist<402 && nd>=402){ var tt4=interpolate(prev,pt,402,true); S.t402=(tt4-startT)/1000; S.trap402=prev.speedKmh+(sample.speedKmh-prev.speedKmh)*((tt4-prev.t)/Math.max(1,(sample.t-prev.t))); setSplit("split402",fmt(S.t402,2)+" dtk","trap "+fmt(S.trap402,1)+" km/h",true); beep(880,.1); }
+    }
+    state.track.push(pt); state.distance=nd; state.topSpeed=Math.max(state.topSpeed,sample.speedKmh);
+    drawTrack(); drawChart();
+    // finish conditions
+    var done=false, reason="";
+    if(state.mode==="0-60" && state.splits.t60!=null){done=true;reason="0–60 tercapai"}
+    if(state.mode==="0-100" && state.splits.t100!=null){done=true;reason="0–100 tercapai"}
+    if(state.mode==="201" && state.splits.t201!=null){done=true;reason="201M tercapai"}
+    if(state.mode==="402" && state.splits.t402!=null){done=true;reason="402M tercapai"}
+    var elapsed=(sample.t-state.startTime)/1000;
+    if(!done && state.mode!=="speedo" && elapsed>5 && sample.speedKmh<2 && state.distance>5){ cancelRun("Run dibatalkan — berhenti di tengah jalan."); return; }
+    if(!done && elapsed>120){ cancelRun("Run dibatalkan — lewat batas 120 detik."); return; }
+    if(done) finishRun(reason);
+  }
+  updateGauge(sample.speedKmh);
+  if(state.phase==="running") updateStats((sample.t-state.startTime)/1000);
+}
+function finishRun(reason){
+  state.phase="done";
+  var last=state.track[state.track.length-1];
+  if(last) setFinishMarker([last.lat,last.lng]);
+  var elapsed=(last.t-state.startTime)/1000;
+  setStatus("🏁 SELESAI — "+reason,"Hasil tersimpan di Riwayat sesi di bawah.","ready");
+  beep(1200,.3); if(navigator.vibrate)navigator.vibrate([80,60,120]);
+  var rec={id:Date.now(), when:new Date(), mode:state.mode, demo:state.demo, elapsed:elapsed, distance:state.distance, top:state.topSpeed, maxAccel:state.maxAccel,
+    t60:state.splits.t60,t100:state.splits.t100,t201:state.splits.t201,t402:state.splits.t402,trap201:state.splits.trap201,trap402:state.splits.trap402,
+    track:state.track.slice(), accuracy:state.accuracy};
+  history.unshift(rec); renderHistory(); syncButtons(); stopDemo();
+}
+function cancelRun(msg){
+  state.phase="cancelled"; setStatus("✕ RUN DIBATALKAN",msg,""); toast(msg); syncButtons(); stopDemo();
+}
+
+/* live elapsed ticker */
+setInterval(function(){
+  if(state.phase==="running" && state.startTime){ /* elapsed shown from samples; also check GPS loss */
+    if(!state.demo && Date.now()-state.lastGpsAt>6000){ cancelRun("Run dibatalkan — sinyal GPS hilang > 5 detik."); }
+  }
+},1000);
+
+/* ---------- GPS ---------- */
+$("gpsBtn").onclick=function(){
+  if(!("geolocation" in navigator)){ toast("Browser ini tidak mendukung Geolocation"); return; }
+  if(state.watchId!=null){ toast("GPS sudah aktif"); return; }
+  $("gpsText").textContent="Mencari sinyal GPS…";
+  state.watchId=navigator.geolocation.watchPosition(function(pos){
+    state.gpsOn=true; $("permNotice").style.display="none";
+    var c=pos.coords; var kmh=null;
+    if(c.speed!=null && !isNaN(c.speed) && c.speed>=0) kmh=c.speed*3.6;
+    else { var last=state.track.length?state.track[state.track.length-1]:(state.lastPos?{lat:state.lastPos.lat,lng:state.lastPos.lng,t:state._lt||pos.timestamp}:null);
+      if(last && state._lt && pos.timestamp>state._lt){ var dd=haversine(last,{lat:c.latitude,lng:c.longitude}); kmh=dd/((pos.timestamp-state._lt)/1000)*3.6; if(kmh>320)kmh=0; }
+      else kmh=0; }
+    state._lt=pos.timestamp;
+    onSample({lat:c.latitude,lng:c.longitude,t:pos.timestamp,speedKmh:kmh,accuracy:c.accuracy});
+    if(map && state.phase==="idle" && state.track.length===0) map.setView([c.latitude,c.longitude],16);
+  },function(err){
+    var msgs={1:"Izin lokasi ditolak. Aktifkan di Settings → Safari → Location, lalu coba lagi.",2:"Posisi tidak tersedia — coba di luar ruangan.",3:"GPS timeout — coba lagi di area terbuka."};
+    toast(msgs[err.code]||"GPS error"); $("gpsText").textContent="GPS gagal"; $("gpsDot").className="dot bad";
+    var n=$("permNotice"); n.className="notice red"; n.innerHTML="⚠️ <b>GPS belum bisa diakses.</b> "+(msgs[err.code]||"")+" Lalu tekan Aktifkan GPS lagi.";
+  },{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  // wake lock
+  if(navigator.wakeLock){ navigator.wakeLock.request("screen").then(function(w){state.wakeLock=w}).catch(function(){}); }
+  toast("GPS diaktifkan — tunggu akurasi membaik");
+};
+
+/* ---------- DEMO ---------- */
+function stopDemo(){ if(state.demoTimer){clearInterval(state.demoTimer); state.demoTimer=null} state.demo=false; }
+$("demoBtn").onclick=function(){
+  if(state.phase==="running"||state.phase==="ready"||state.phase==="arming"){ toast("Selesaikan / reset run saat ini dulu"); return; }
+  resetRun(); state.demo=true; $("permNotice").style.display="none";
+  var base=state.lastPos||{lat:-6.2088,lng:106.8456};
+  var lat=base.lat,lng=base.lng,t=Date.now(),speed=0,step=0;
+  state.phase="arming"; state.stillSince=null; syncButtons();
+  setStatus("MODE DEMO","Simulasi berhenti… lalu gas otomatis.","");
+  toast("Mode Demo dimulai — simulasi run "+state.mode.toUpperCase());
+  state.demoTimer=setInterval(function(){
+    step++; t+=200;
+    if(step<=6){ speed=0; }
+    else { var target=128; speed=Math.min(target, speed + (Math.max(1.8,(target-speed)*0.042))*(0.9+Math.random()*0.2)); if(step>170) speed=Math.max(0,speed-5); }
+    var distStep=(speed/3.6)*0.2; var brg=0.7; lat+= (distStep*Math.cos(brg))/111320; lng+= (distStep*Math.sin(brg))/(111320*Math.cos(lat*Math.PI/180));
+    onSample({lat:lat,lng:lng,t:t,speedKmh:speed,accuracy:3+Math.random()*2});
+    if(state.phase==="done"||state.phase==="cancelled"){ stopDemo(); }
+    if(step>220){ stopDemo(); if(state.phase==="running") finishRun("Demo selesai (STOP manual)"); }
+  },200);
+};
+
+/* ---------- CONTROLS ---------- */
+document.querySelectorAll(".mode-btn").forEach(function(b){ b.onclick=function(){ if(state.phase==="running"){toast("Tidak bisa ganti mode saat run berjalan");return} document.querySelectorAll(".mode-btn").forEach(function(x){x.classList.remove("active")}); b.classList.add("active"); state.mode=b.getAttribute("data-mode"); resetRun(); setStatus("MODE: "+b.querySelector("b").textContent,"Berhenti total, tekan SIAP / ARM, lalu gas — timer otomatis.",""); }; });
+$("armBtn").onclick=function(){
+  if(!state.gpsOn && !state.demo){ toast("Aktifkan GPS dulu (atau pakai Mode Demo)"); return; }
+  resetRun(true); state.phase="arming"; state.stillSince=null; syncButtons();
+  setStatus("MENUNGGU BERHENTI TOTAL…","Pastikan motor diam (kecepatan < 2 km/h) ±1 detik sampai muncul SIAP — GAS!","");
+};
+$("stopBtn").onclick=function(){
+  if(state.phase==="running"){ if(state.track.length>=2){ finishRun("Dihentikan manual (STOP)"); } else cancelRun("Run dihentikan sebelum ada data cukup."); }
+  else if(state.phase==="ready"||state.phase==="arming"){ state.phase="idle"; setStatus("DIBATALKAN","Tekan SIAP / ARM untuk mencoba lagi.",""); syncButtons(); stopDemo(); }
+};
+$("resetBtn").onclick=function(){ stopDemo(); resetRun(); setStatus("RESET","Pilih mode, berhenti total, lalu tekan SIAP / ARM.",""); toast("Siap untuk run baru"); };
+
+/* ---------- HISTORY ---------- */
+var modeNames={"speedo":"SPEEDO","0-60":"0–60 km/h","0-100":"0–100 km/h","201":"DRAG 201M","402":"DRAG 402M"};
+function best(key){ var vals=history.filter(function(h){return h[key]!=null}).map(function(h){return h[key]}); return vals.length?Math.min.apply(null,vals):null }
+function renderHistory(){
+  $("best60").textContent=best("t60")!=null?fmt(best("t60"),2)+" dtk":"—";
+  $("best100").textContent=best("t100")!=null?fmt(best("t100"),2)+" dtk":"—";
+  $("best201").textContent=best("t201")!=null?fmt(best("t201"),2)+" dtk":"—";
+  $("best402").textContent=best("t402")!=null?fmt(best("t402"),2)+" dtk":"—";
+  var box=$("histList");
+  if(!history.length){ box.innerHTML='<div class="empty">Belum ada run di sesi ini.<br>Selesaikan satu run (atau jalankan Mode Demo) — hasilnya langsung muncul di sini.</div>'; return; }
+  box.innerHTML=history.map(function(h,i){
+    var parts=[];
+    if(h.t60!=null)parts.push("0–60 <b>"+fmt(h.t60,2)+" dtk</b>");
+    if(h.t100!=null)parts.push("0–100 <b>"+fmt(h.t100,2)+" dtk</b>");
+    if(h.t201!=null)parts.push("201M <b>"+fmt(h.t201,2)+" dtk</b>"+(h.trap201!=null?" @ "+fmt(h.trap201,1)+" km/h":""));
+    if(h.t402!=null)parts.push("402M <b>"+fmt(h.t402,2)+" dtk</b>"+(h.trap402!=null?" @ "+fmt(h.trap402,1)+" km/h":""));
+    parts.push("Top <b>"+fmt(h.top,0)+" km/h</b>"); parts.push("Jarak <b>"+Math.round(h.distance)+" m</b>"); parts.push("Durasi <b>"+fmt(h.elapsed,1)+" dtk</b>"); parts.push("Aksel maks <b>"+fmt(h.maxAccel,2)+" g</b>");
+    var gmaps=h.track.length>=2?'<a href="https://www.google.com/maps/dir/'+h.track[0].lat+','+h.track[0].lng+'/'+h.track[h.track.length-1].lat+','+h.track[h.track.length-1].lng+'" target="_blank" rel="noopener">Lihat rute di Google Maps ↗</a>':"";
+    return '<article class="hist-item"><header><h3>#'+(history.length-i)+" • "+modeNames[h.mode]+(h.demo?' <span style="color:#f59e0b">• DEMO</span>':"")+'</h3><time>'+h.when.toLocaleString("id-ID")+'</time></header><div class="hist-meta">'+parts.map(function(p){return "<span>"+p+"</span>"}).join("")+'</div>'+(gmaps?'<div style="margin-top:6px;font-weight:700">'+gmaps+"</div>":"")+"</article>";
+  }).join("");
+}
+$("clearHistBtn").onclick=function(){ history=[]; renderHistory(); toast("Riwayat sesi dibersihkan"); };
+$("exportBtn").onclick=function(){
+  if(!history.length){toast("Belum ada hasil untuk di-export");return}
+  var data=history.map(function(h){return {waktu:h.when.toISOString(),mode:h.mode,demo:h.demo,durasi_detik:+h.elapsed.toFixed(2),jarak_m:+h.distance.toFixed(1),top_speed_kmh:+h.top.toFixed(1),akselerasi_maks_g:+h.maxAccel.toFixed(2),t_0_60_detik:h.t60,t_0_100_detik:h.t100,t_201m_detik:h.t201,t_402m_detik:h.t402,trap_201_kmh:h.trap201,trap_402_kmh:h.trap402,titik_jalur:h.track.length,start:h.track[0]||null,finish:h.track[h.track.length-1]||null}});
+  var blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}); var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="racebox-hasil-"+new Date().toISOString().slice(0,10)+".json"; a.click(); setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+};
+
+/* init */
+initMap(); resetRun(); renderHistory(); drawChart();
+if(!("geolocation" in navigator)){ var n=$("permNotice"); n.className="notice red"; n.textContent="Browser ini tidak mendukung GPS / Geolocation. Buka di Safari / Chrome terbaru."; }
+})();
+</script>
+</body>
+</html>
