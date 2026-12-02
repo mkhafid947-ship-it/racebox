@@ -219,16 +219,16 @@ footer{color:var(--muted2);text-align:center;font-weight:600;font-size:13px;marg
   <section class="section">
     <div class="row between"><h2>RIWAYAT <span>&amp; REKOR</span></h2><div class="row">
       <button class="btn small" id="exportBtn">⬇ Export Hasil (JSON)</button>
-      <button class="btn small ghost" id="clearHistBtn">Hapus Riwayat Sesi</button>
+      <button class="btn small ghost" id="clearHistBtn">Hapus Riwayat</button>
     </div></div>
-    <p class="lead">Rekor terbaik sesi ini dihitung otomatis dari semua run yang selesai. Riwayat tampil di bawah — ketuk Export untuk menyimpan file hasil ke HP.</p>
+    <p class="lead">Rekor terbaik di HP ini dihitung otomatis dari semua run yang selesai. Riwayat tersimpan otomatis di browser — tutup tab pun tetap ada. Ketuk Export untuk menyimpan file hasil ke HP.</p>
     <div class="best-grid">
       <div class="best"><label>🏆 0–60 Terbaik</label><b id="best60">—</b></div>
       <div class="best"><label>🏆 0–100 Terbaik</label><b id="best100">—</b></div>
       <div class="best"><label>🏆 201M Terbaik</label><b id="best201">—</b></div>
       <div class="best"><label>🏆 402M Terbaik</label><b id="best402">—</b></div>
     </div>
-    <div id="histList"><div class="empty">Belum ada run di sesi ini.<br>Selesaikan satu run (atau jalankan Mode Demo) — hasilnya langsung muncul di sini sebagai rekor pembuka.</div></div>
+    <div id="histList"><div class="empty">Belum ada run tersimpan.<br>Selesaikan satu run (atau jalankan Mode Demo) — hasilnya langsung muncul di sini sebagai rekor pembuka.</div></div>
   </section>
 
   <details>
@@ -262,7 +262,10 @@ var state={
   stillSince:null, lastMoveCheck:0, lastGpsAt:0, demo:false, demoTimer:null,
   manualStart:null, manualFinish:null, wakeLock:null, beepCtx:null
 };
-var history=[];
+var HISTORY_KEY="racebox-history-v1";
+function loadHistory(){ try{ var raw=localStorage.getItem(HISTORY_KEY); if(!raw) return []; var arr=JSON.parse(raw); if(!Array.isArray(arr)) return []; return arr.map(function(h){ h.when=new Date(h.when); return h; }); }catch(e){ return []; } }
+function saveHistory(){ try{ localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0,50))); }catch(e){} }
+var history=loadHistory();
 var els={speed:$("speedNum"),arc:$("gaugeArc"),status:$("statusBox"),sub:$("statusSub")};
 
 function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(function(){t.classList.remove("show")},2600)}
@@ -418,12 +421,12 @@ function finishRun(reason){
   var last=state.track[state.track.length-1];
   if(last) setFinishMarker([last.lat,last.lng]);
   var elapsed=(last.t-state.startTime)/1000;
-  setStatus("🏁 SELESAI — "+reason,"Hasil tersimpan di Riwayat sesi di bawah.","ready");
+  setStatus("🏁 SELESAI — "+reason,"Hasil tersimpan permanen di HP ini (Riwayat di bawah).","ready");
   beep(1200,.3); if(navigator.vibrate)navigator.vibrate([80,60,120]);
   var rec={id:Date.now(), when:new Date(), mode:state.mode, demo:state.demo, elapsed:elapsed, distance:state.distance, top:state.topSpeed, maxAccel:state.maxAccel,
     t60:state.splits.t60,t100:state.splits.t100,t201:state.splits.t201,t402:state.splits.t402,trap201:state.splits.trap201,trap402:state.splits.trap402,
     track:state.track.slice(), accuracy:state.accuracy};
-  history.unshift(rec); renderHistory(); syncButtons(); stopDemo();
+  history.unshift(rec); if(history.length>50) history.length=50; saveHistory(); renderHistory(); syncButtons(); stopDemo();
 }
 function cancelRun(msg){
   state.phase="cancelled"; setStatus("✕ RUN DIBATALKAN",msg,""); toast(msg); syncButtons(); stopDemo();
@@ -504,7 +507,7 @@ function renderHistory(){
   $("best201").textContent=best("t201")!=null?fmt(best("t201"),2)+" dtk":"—";
   $("best402").textContent=best("t402")!=null?fmt(best("t402"),2)+" dtk":"—";
   var box=$("histList");
-  if(!history.length){ box.innerHTML='<div class="empty">Belum ada run di sesi ini.<br>Selesaikan satu run (atau jalankan Mode Demo) — hasilnya langsung muncul di sini.</div>'; return; }
+  if(!history.length){ box.innerHTML='<div class="empty">Belum ada run tersimpan.<br>Selesaikan satu run (atau jalankan Mode Demo) — hasilnya langsung muncul di sini.</div>'; return; }
   box.innerHTML=history.map(function(h,i){
     var parts=[];
     if(h.t60!=null)parts.push("0–60 <b>"+fmt(h.t60,2)+" dtk</b>");
@@ -516,7 +519,7 @@ function renderHistory(){
     return '<article class="hist-item"><header><h3>#'+(history.length-i)+" • "+modeNames[h.mode]+(h.demo?' <span style="color:#f59e0b">• DEMO</span>':"")+'</h3><time>'+h.when.toLocaleString("id-ID")+'</time></header><div class="hist-meta">'+parts.map(function(p){return "<span>"+p+"</span>"}).join("")+'</div>'+(gmaps?'<div style="margin-top:6px;font-weight:700">'+gmaps+"</div>":"")+"</article>";
   }).join("");
 }
-$("clearHistBtn").onclick=function(){ history=[]; renderHistory(); toast("Riwayat sesi dibersihkan"); };
+$("clearHistBtn").onclick=function(){ history=[]; saveHistory(); renderHistory(); toast("Riwayat di HP ini dibersihkan"); };
 $("exportBtn").onclick=function(){
   if(!history.length){toast("Belum ada hasil untuk di-export");return}
   var data=history.map(function(h){return {waktu:h.when.toISOString(),mode:h.mode,demo:h.demo,durasi_detik:+h.elapsed.toFixed(2),jarak_m:+h.distance.toFixed(1),top_speed_kmh:+h.top.toFixed(1),akselerasi_maks_g:+h.maxAccel.toFixed(2),t_0_60_detik:h.t60,t_0_100_detik:h.t100,t_201m_detik:h.t201,t_402m_detik:h.t402,trap_201_kmh:h.trap201,trap_402_kmh:h.trap402,titik_jalur:h.track.length,start:h.track[0]||null,finish:h.track[h.track.length-1]||null}});
